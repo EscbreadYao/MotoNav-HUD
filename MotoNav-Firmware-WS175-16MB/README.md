@@ -5,6 +5,8 @@
 
 工程版本为 `7.12.10-ota.6-map.6-flashenc.1`。适用标准微雪 1.75 英寸圆屏，ESP32-S3，16 MB Flash，8 MB 八线 PSRAM。
 
+> **许可：** 本仓库自有代码、脚本、文档及原创素材按仓库根目录 [LICENSE.md](../LICENSE.md)（MotoNav 非商业使用条款）提供，仅限个人非商业使用与学习交流；第三方组件、商标、字体及素材仍适用各自的许可及服务条款。详见根目录 [README.md](../README.md#许可与版权)。
+
 - `main/MotoNav/` 是应用源码，`components/` 和 `libraries/` 是编译所需的 Arduino 组件及依赖。
 - `bootloader_components/motonav_secure_download/` 是启动程序的安全下载模式配置代码。Flash 加密和分区配置见 `sdkconfig`、`sdkconfig.defaults` 和 `partitions.csv`。
 - `prebuilt/motonav-map6-delivery-app.bin` 是此前部署包在 `0x10000` 使用的原始应用镜像，应用显示版本为 `7.12.10-ota.6-map.6`。保留它可重新打包同一份应用。

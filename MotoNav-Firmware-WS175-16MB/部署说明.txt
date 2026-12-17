@@ -1,6 +1,7 @@
 【重要提示】本文件描述的是旧的 flashenc.1 交付包，不是当前源码快照的部署指南。
 文中引用的 FIRST-INSTALL-full-0x0.bin、AFTER-FIRST-INSTALL.mnav、prebuilt/、bootloader_components/motonav_secure_download/ 等均不在本仓库；当前 sdkconfig 未启用 Flash Encryption / Secure Boot，按当前源码构建的是明文开发镜像，不会在首次启动时写入加密 eFuse。
 请勿按本说明对当前源码构建的镜像进行首次加密部署或其他不可逆 eFuse 操作；构建与烧录请以仓库根目录 README.md 为准。
+许可：本仓库自有内容按仓库根目录 LICENSE.md（MotoNav 非商业使用条款）提供，仅限个人非商业使用与学习交流。本文件描述的旧 flashenc.1 交付包及其镜像、二进制不在本仓库中，不属于本仓库的授权内容。
 
 MotoNav 1.75 圆屏固件 7.12.10-ota.6-map.6-flashenc.1
 
