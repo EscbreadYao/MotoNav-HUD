@@ -18,6 +18,7 @@ MotoNav 是一套面向摩托车的 HUD（Head-Up Display）项目：圆屏端�
 ## 目录
 
 - [子工程概览](#子工程概览)
+- [版本号](#版本号)
 - [硬件与软件要求](#硬件与软件要求)
 - [构建与烧录](#构建与烧录)
 - [首次连接](#首次连接)
@@ -30,7 +31,7 @@ MotoNav 是一套面向摩托车的 HUD（Head-Up Display）项目：圆屏端�
 
 ### MotoNav-HUD-Android（手机端）
 
-- 应用 ID：`com.yuminaga.motonav.hud`，版本名 `1.0.0-hud`，`minSdk 28`（Android 9），`targetSdk` / `compileSdk 35`，仅打包 `arm64-v8a`。
+- 应用 ID：`com.yuminaga.motonav.hud`，版本名 `alpha.1.01.202612171531`，`minSdk 28`（Android 9），`targetSdk` / `compileSdk 35`，仅打包 `arm64-v8a`。
 - **连接**：通过 BLE 扫描、连接和重连圆屏（使用 Nordic UART Service UUID，设备名 `MotoNav` / `MotoNav-XXXX`）；连接后显示圆屏状态与电量，并同步亮度、屏幕角度、夜间配色、预判提前量等设置。
 - **导航**：高德定位、POI 搜索、摩托车/汽车算路、多路线选择、真实/模拟导航（可调速）与 TTS 语音播报。
 - **HUD 同步**：实时看板显示转向箭头、距离、下一路名、车速、限速、红绿灯、车道和行程信息，并向圆屏下发纯 HUD 指令。
@@ -44,6 +45,14 @@ MotoNav 是一套面向摩托车的 HUD（Head-Up Display）项目：圆屏端�
 - **BLE 与配对**：广播名为 `MotoNav-XXXX`（XXXX 取蓝牙地址末尾字节），使用 Nordic UART Service（`6e400001-b5a3-f393-e0a9-e50e24dcca9e`）；首次配对时圆屏显示 6 位随机配对码，需要在手机上输入。
 - **固件端功能**：导航 HUD、地图/巡航、车道/红绿灯/电子眼/事故提醒、音乐播放控制与封面歌词、iOS 来电（ANCS）、天气、压弯倾角/G 值、品牌开机动画、待机表盘、USB 投屏调试，以及 BLE / WiFi 热点 OTA（`.mnav`）接收等。这些扩展页面依赖手机端协议实现；仓库自带的 Android App 只覆盖纯 HUD 导航，且不包含 OTA 页面。
 - **当前源码版本标识**：`FW_VERSION` 为 `v7.12.10-phone.9-zoom.1-cross.1-80M-ota.6-map.6-pro.1`（`main/MotoNav/src/core/FirmwareConfig.h`）；ESP-IDF 工程版本 `PROJECT_VER` 为 `7.12.10-ota.6-map.6-pro.1`（`CMakeLists.txt`）。旧文档中的 `7.12.10-ota.6-map.6-flashenc.1` 对应另一份交付包，见[已知差异与说明](#已知差异与说明)。
+
+## 版本号
+
+Android/手机端当前版本为 `alpha.1.01.202612171531`（构建/发布时间：2026-12-17 15:31，Asia/Shanghai）。版本格式为 `<channel>.<major>.<minor>.<YYYYMMDDHHMM>`（字段间使用单个英文句点）；`release`、`alpha`、`beta` 为相互独立的分支，不混用。
+
+本仓库 Android/手机端后续 alpha 版本使用 `alpha.1.01.<发布时间>`，不要套用共享参考行 `alpha.3.27.<发布时间>`；Android 端与手机端相关版本引用必须保持一致。完整规则与参考版本行见 [AGENTS.md](AGENTS.md)。
+
+固件端的 `FW_VERSION` 与 `PROJECT_VER` 是独立的固件标识（当前值见上文「子工程概览」），本次未随 Android/手机端版本调整而修改。
 
 ## 硬件与软件要求
 
@@ -137,6 +146,7 @@ idf.py -p COMx flash
 ```text
 MotoNav-HUD/
 ├── README.md                           # 本文件
+├── AGENTS.md                           # 版本号规则
 ├── LICENSE.md                          # MotoNav 非商业使用条款（项目自有内容）
 ├── .gitignore                          # 构建/旧交付产物、本机配置、密钥等忽略规则
 ├── MotoNav-HUD-Android/
