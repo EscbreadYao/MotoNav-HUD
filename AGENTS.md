@@ -32,7 +32,7 @@ Rules:
 
 ## MotoNav-HUD Versioning
 
-- Current Android/phone version: `alpha.1.02.202612171554` (build/publish time: 2026-12-17 15:54, Asia/Shanghai).
-- Future Android/phone alpha versions in this repo use `alpha.1.02.<发布时间>`. Do not mix the shared `alpha.3.27.<发布时间>` reference line into this repo's Android/phone versioning.
+- Current Android/phone version: `alpha.1.03.202612171726` (build/publish time: 2026-12-17 17:26, Asia/Shanghai).
+- Future Android/phone alpha versions in this repo use `alpha.1.03.<发布时间>`. Do not mix the shared `alpha.3.27.<发布时间>` reference line into this repo's Android/phone versioning.
 - All Android/phone-side version references must match (for example, `MotoNav-HUD-Android/app/build.gradle.kts` and the root `README.md`).
-- Firmware identifiers `FW_VERSION` and `PROJECT_VER` are separate firmware version identifiers; they were not changed by this Android/phone version update.
+- Firmware identifiers (`FW_VERSION` currently `v1.0-hud-pure`, `PROJECT_VER` `7.12.10-ota.6-map.6-pro.1`) are a separate firmware line and do not use the Android/phone alpha version.

@@ -75,9 +75,6 @@ static inline void blendPixel(uint16_t &dst, uint32_t rgb, float alpha) {
 
 static inline uint32_t activeAccentRgb() {
   if (waitSt == WAIT_LOST) return 0xFF2438;
-  if (bootBrand > 0 && bootBrand < BootAnimation::Count) {
-    return BootAnimation::Brands[bootBrand].color;
-  }
   return 0xDBF46C; // MotoNav 标志性酸橙荧光色
 }
 

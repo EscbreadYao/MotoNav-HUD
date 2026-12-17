@@ -40,7 +40,6 @@ static void waitForPanelSync() {
 
 // ---- v2.6 快速刷屏：自己往屏幕数据线上排队发送，两块缓冲轮流用（一块在传、一块在准备）----
 #include "../../QuarterTurnBlit.h"
-#include "../../VinylRefresh.h"
 #define FAST_PIX_MAX 8192                 // 优先 16KB/段，减少一半 SPI 事务开销
 uint32_t fastPixCap = 4096;               // 实际分配到的 DMA 块像素数（8192 或回退 4096）
 spi_device_handle_t fastDev = nullptr;
@@ -288,23 +287,6 @@ void flushTask(void *arg) {
   }
 }
 
-bool musicPartialSupported() { return fbBuf[1] && fastDev && partialBuf && !rotFree && flushSrc; }
-bool musicDisplayIdle() {
-  if (!musicPartialSupported() || xSemaphoreTake(flushDone, 0) != pdTRUE) return false;
-  xSemaphoreGive(flushDone); return true;
-}
-bool flushPartialNonBlocking(const uint16_t *src, int16_t x, int16_t y, uint16_t w, uint16_t h) {
-  VinylRefresh::Rect r{x, y, int(w), int(h)};
-  if (!musicPartialSupported() || !VinylRefresh::valid(r, LCD_WIDTH)) return false;
-  if (xSemaphoreTake(flushDone, 0) != pdTRUE) return false;
-  VinylRefresh::pack(partialBuf, src, LCD_WIDTH, r, screenRot);
-  VinylRefresh::copy(flushSrc, src, LCD_WIDTH, r);
-  auto p = VinylRefresh::physical(r, LCD_WIDTH, screenRot);
-  flushPartialX = p.x; flushPartialY = p.y; flushPartialW = p.w; flushPartialH = p.h; flushPartial = true;
-  xSemaphoreGive(flushReq);
-  return true;
-}
-
 // v2.6 等刷屏完成；超过 3 秒还没完成，说明快速刷屏在这块板子上不工作：关掉它并重启
 void flushWait() {
   if (xSemaphoreTake(flushDone, pdMS_TO_TICKS(3000)) == pdTRUE) return;
@@ -314,10 +296,9 @@ void flushWait() {
 
 // 异步刷屏：把刚画好的这一块交给核心 0 推到屏幕，画布换到另一块继续画下一帧
 void flushAsync() {
-  if (!fbBuf[1]) { gfx->flush(); UsbScreenMirror::capture(gfx->getFramebuffer()); return; }
+  if (!fbBuf[1]) { gfx->flush(); return; }
   flushWait();                                    // 等上一帧推完
   flushSrc = fbBuf[fbCur];
-  UsbScreenMirror::capture(flushSrc);
   xSemaphoreGive(flushReq);
   fbCur ^= 1;
   gfx->setFramebuffer(fbBuf[fbCur]);
@@ -325,10 +306,9 @@ void flushAsync() {
 
 // 同步刷屏（普通画面用，等推完再返回）
 void flushSync() {
-  if (!fbBuf[1]) { gfx->flush(); UsbScreenMirror::capture(gfx->getFramebuffer()); return; }
+  if (!fbBuf[1]) { gfx->flush(); return; }
   flushWait();
   flushSrc = fbBuf[fbCur];
-  UsbScreenMirror::capture(flushSrc);
   xSemaphoreGive(flushReq);
   flushWait();                                    // 等这一帧推完
   xSemaphoreGive(flushDone);
