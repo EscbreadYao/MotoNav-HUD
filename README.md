@@ -1,189 +1,302 @@
 # MotoNav HUD
 
-MotoNav 是一套面向摩托车的 HUD（Head-Up Display）项目：圆屏端使用 ESP32-S3 驱动 1.75 英寸 466×466 AMOLED，手机端使用 Android + 高德地图/导航 SDK 获取定位与导航数据，两端通过低功耗蓝牙（BLE）连接，把转向、距离、路名、车速、限速/电子眼、车道、红绿灯、行程等信息显示在圆屏上。
+> 从 MotoNav 中裁剪出来的**纯 HUD 版本**——手机负责算路，ESP32 圆屏只负责显示。代码精简、协议清晰，适合想学习 **BLE GATT / ESP32-S3 圆屏 / 高德导航 SDK** 的同学。
 
-仓库地址：<https://github.com/EscbreadYao/MotoNav-HUD>
+![MotoNav HUD 产品介绍图](docs/images/01-hud-banner.jpg)
 
-> **许可提示：** 本仓库中项目权利人有权授权的自有代码、固件、脚本、文档及原创素材，按 [MotoNav 非商业使用条款](LICENSE.md) 提供，仅限个人非商业使用与学习交流；可按条款免费分享原版或修改版，但须保留本条款、原有版权声明及项目来源，并明确标注修改内容。未经项目权利人书面许可，禁止商业使用、倒卖源码/固件/安装包或付费打包。第三方组件、商标、字体、地图与天气等服务仍适用其各自的许可及服务条款。
+*微雪 1.75 英寸圆屏实时显示转向、距离、车速与剩余里程——手机算路、BLE 传输、圆屏只管显示。*
 
-本仓库是**源码快照**，包含两个子工程：
+> **许可提示：** 本仓库中项目权利人有权授权的自有代码、固件、脚本、文档及原创素材，按 [MotoNav 非商业使用条款](LICENSE.md) 提供，仅限个人非商业使用与学习交流；可按条款免费分享原版或修改版，但须保留本条款、原有版权声明及项目来源，并明确标注修改内容。第三方组件、商标、字体、地图与天气等服务仍适用其各自的许可及服务条款。
 
-| 子工程 | 内容 |
-| --- | --- |
-| [`MotoNav-HUD-Android`](MotoNav-HUD-Android/) | Android 手机端，Kotlin 编写的纯 HUD 导航 App |
-| [`MotoNav-Firmware-WS175-16MB`](MotoNav-Firmware-WS175-16MB/) | 微雪 1.75 英寸圆屏（ESP32-S3、16 MB Flash、8 MB PSRAM）固件，ESP-IDF 工程 |
+**待机画面**：未连接导航时，圆屏显示时钟、电量与蓝牙状态，是一块常亮的仪表盘。
 
-仓库不包含编译产物、APK、固件成品包、发布签名密钥、高德 API Key 或预编译固件镜像；构建所需的 `sdkconfig`、`sdkconfig.defaults`、`partitions.csv`、`components/`、`libraries/` 等都在仓库中。
+![MotoNav HUD 圆屏待机画面](docs/images/01b-hud-standby.jpg)
+
+---
 
 ## 目录
 
-- [子工程概览](#子工程概览)
-- [版本号](#版本号)
-- [硬件与软件要求](#硬件与软件要求)
-- [构建与烧录](#构建与烧录)
-- [首次连接](#首次连接)
+- [它能做什么](#它能做什么)
+- [系统结构](#系统结构)
 - [仓库结构](#仓库结构)
-- [已知差异与说明](#已知差异与说明)
+- [一、编译固件并烧录](#一编译固件并烧录)
+- [二、编译安装安卓 App](#二编译安装安卓-app)
+- [三、申请并配置高德 Key](#三申请并配置高德-key)
+- [四、蓝牙配对与连接](#四蓝牙配对与连接)
+- [五、导航操作](#五导航操作)
+- [六、BLE 指令协议速查](#六ble-指令协议速查)
+- [常见问题](#常见问题)
+- [学习要点](#学习要点)
+- [版本号](#版本号)
 - [许可与版权](#许可与版权)
-- [安全提示](#安全提示)
 
-## 子工程概览
+---
 
-### MotoNav-HUD-Android（手机端）
+## 它能做什么
 
-- 应用 ID：`com.yuminaga.motonav.hud`，版本名 `alpha.1.01.202612171531`，`minSdk 28`（Android 9），`targetSdk` / `compileSdk 35`，仅打包 `arm64-v8a`。
-- **连接**：通过 BLE 扫描、连接和重连圆屏（使用 Nordic UART Service UUID，设备名 `MotoNav` / `MotoNav-XXXX`）；连接后显示圆屏状态与电量，并同步亮度、屏幕角度、夜间配色、预判提前量等设置。
-- **导航**：高德定位、POI 搜索、摩托车/汽车算路、多路线选择、真实/模拟导航（可调速）与 TTS 语音播报。
-- **HUD 同步**：实时看板显示转向箭头、距离、下一路名、车速、限速、红绿灯、车道和行程信息，并向圆屏下发纯 HUD 指令。
-- **保活与 Key 配置**：前台服务在锁屏/后台时保持 BLE 连接和导航下发；内置高德 Key 配置页，可查看并复制包名与签名 SHA1，便于在高德开放平台绑定。
-- **范围**：这是纯 HUD 导航端。不包含固件升级/OTA 页面，也不发送底图、音乐封面/歌词、来电、天气等扩展页面数据；连接后会通过 `#m,0` 等指令把圆屏锁定在纯 HUD 视图。
+- **纯 HUD 显示**：握手成功后自动下发 `#m,0` 锁定圆屏，只显示导航信息——没有底图、封面、歌词、来电等冗余流量，帧率高。
+- **实时导航同步**：转向箭头（含真实路口角度）、剩余距离、下一路名、车速、限速/电子眼、红绿灯距离、车道线、行程统计，全部实时推送到圆屏。
+- **摩托车 / 汽车双模式**：摩托模式默认避开高速与限行策略。
+- **真实导航 + 模拟导航**：模拟导航支持 60 / 100 / 120 km/h 调速，没有 GPS 也能完整演示。
+- **10 Hz 平滑推算**：两次高德回调之间按车速外推距离，HUD 数字连续跳动，不卡顿。
+- **圆屏可调**：亮度、旋转角度、路口预判提前量、日夜配色、语音播报开关。
+- **不内置任何密钥**：高德 Key 由使用者自行申请，运行时填入并保存在本机。
+- **完整应用图标**：沿用 MotoNav 的鹦鹉导航徽章，适配 Android 8.0+ 自适应图标。
 
-### MotoNav-Firmware-WS175-16MB（圆屏固件）
+## 系统结构
 
-- **目标板**：微雪 ESP32-S3-Touch-AMOLED-1.75 标准版（不带 C 版），ESP32-S3，16 MB Flash，8 MB 八线（OPI）PSRAM；CO5300 QSPI AMOLED 466×466、CST9217 触摸、AXP2101 电源管理。引脚定义见 `main/MotoNav/pin_config.h`；压弯倾角/G 值页面使用 QMI8658 IMU（启动时自动探测，探测失败时该功能无数据）。
-- **工程形态**：ESP-IDF 工程，树内自带 Arduino-ESP32 组件（`components/arduino`）和 GFX、SensorLib 等依赖（`libraries/`），不是 Arduino IDE 工程。
-- **BLE 与配对**：广播名为 `MotoNav-XXXX`（XXXX 取蓝牙地址末尾字节），使用 Nordic UART Service（`6e400001-b5a3-f393-e0a9-e50e24dcca9e`）；首次配对时圆屏显示 6 位随机配对码，需要在手机上输入。
-- **固件端功能**：导航 HUD、地图/巡航、车道/红绿灯/电子眼/事故提醒、音乐播放控制与封面歌词、iOS 来电（ANCS）、天气、压弯倾角/G 值、品牌开机动画、待机表盘、USB 投屏调试，以及 BLE / WiFi 热点 OTA（`.mnav`）接收等。这些扩展页面依赖手机端协议实现；仓库自带的 Android App 只覆盖纯 HUD 导航，且不包含 OTA 页面。
-- **当前源码版本标识**：`FW_VERSION` 为 `v7.12.10-phone.9-zoom.1-cross.1-80M-ota.6-map.6-pro.1`（`main/MotoNav/src/core/FirmwareConfig.h`）；ESP-IDF 工程版本 `PROJECT_VER` 为 `7.12.10-ota.6-map.6-pro.1`（`CMakeLists.txt`）。旧文档中的 `7.12.10-ota.6-map.6-flashenc.1` 对应另一份交付包，见[已知差异与说明](#已知差异与说明)。
+```mermaid
+flowchart LR
+    A[高德云服务器<br/>定位 / 搜索 / 算路] -->|网络| B[安卓手机<br/>MotoNav HUD App]
+    B -->|BLE GATT 通知/写入| C[ESP32-S3 圆屏<br/>MotoNav 固件]
+    C -->|U,1 / CAP 握手确认| B
 
-## 版本号
+    subgraph 手机端
+        B1[MainActivity<br/>界面与搜索] --> B2[HudNavEngine<br/>导航与 10Hz 推算]
+        B2 --> B3[HudBleLink<br/>BLE 链路与重连]
+        B3 --> B4[HudService<br/>前台保活]
+    end
 
-Android/手机端当前版本为 `alpha.1.01.202612171531`（构建/发布时间：2026-12-17 15:31，Asia/Shanghai）。版本格式为 `<channel>.<major>.<minor>.<YYYYMMDDHHMM>`（字段间使用单个英文句点）；`release`、`alpha`、`beta` 为相互独立的分支，不混用。
-
-本仓库 Android/手机端后续 alpha 版本使用 `alpha.1.01.<发布时间>`，不要套用共享参考行 `alpha.3.27.<发布时间>`；Android 端与手机端相关版本引用必须保持一致。完整规则与参考版本行见 [AGENTS.md](AGENTS.md)。
-
-固件端的 `FW_VERSION` 与 `PROJECT_VER` 是独立的固件标识（当前值见上文「子工程概览」），本次未随 Android/手机端版本调整而修改。
-
-## 硬件与软件要求
-
-| 项目 | 要求 |
-| --- | --- |
-| 圆屏硬件 | 微雪 ESP32-S3-Touch-AMOLED-1.75 标准版（不带 C 版）；ESP32-S3；16 MB Flash；8 MB 八线 PSRAM；CO5300 QSPI AMOLED 466×466；CST9217 触摸；AXP2101 PMIC。压弯倾角/G 值页面需要 QMI8658 IMU（固件启动时自动探测；探测失败时相关数据不可用）。 |
-| 手机 | Android 9（API 28）及以上；`arm64-v8a`；支持 BLE；需要授予定位（含后台定位）、蓝牙（扫描/连接）、通知和前台服务相关权限；使用高德在线服务时需要联网。 |
-| 高德开放平台 | 需要自行申请 Android Key，并绑定包名 `com.yuminaga.motonav.hud` 与 APK 签名 SHA1。Key 在 App 内填写并保存在本机，仓库不内置 Key。 |
-| USB / 串口 | 用于圆屏刷机与调试；下文的 `COMx` 请替换为实际端口。 |
-| 固件构建环境 | ESP-IDF 5.5.5（子工程 README 的要求；`部署说明.txt` 使用 ESP-IDF 5.5 的 esptool 4.13）；Python 3；建议在 PowerShell 中运行。 |
-| Android 构建环境 | JDK 17；Android SDK Platform 35 及匹配的 Build-Tools；Android Gradle Plugin 8.7.3；Kotlin 2.0.21；Gradle 8.9 或更高（AGP 8.7.3 的最低要求）；或 Android Studio Ladybug（2024.2.1）及更新版本。首次构建需要联网拉取依赖。仓库**不带** Gradle Wrapper，没有 `gradlew`。 |
-
-说明：
-
-- 固件按 `sdkconfig` 使用 16 MB Flash。请保留仓库中的 `sdkconfig`，不要删除后只靠 `sdkconfig.defaults` 构建（后者仍选择 32 MB Flash，和硬件、打包脚本不一致）。
-- 高德 SDK 通过 Maven 依赖 `com.amap.api:navi-3dmap-location-search` 引入，首次构建需要能访问 `settings.gradle.kts` 中配置的仓库（阿里云镜像、Google Maven、Maven Central）。
-
-## 构建与烧录
-
-### Android 手机端
-
-在 `MotoNav-HUD-Android/` 目录中构建：
-
-```powershell
-cd MotoNav-HUD-Android
-gradle :app:assembleDebug
+    B --- B1
+    C --> D[1.75 英寸圆屏<br/>纯 HUD 画面]
 ```
 
-生成的 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。也可以用 Android Studio 打开 `MotoNav-HUD-Android` 目录，等待 Gradle 同步后直接运行。
-
-说明：
-
-- 仓库没有 Gradle Wrapper；命令行构建需要本机已安装 Gradle（8.9+）并配置好 JDK 17 与 Android SDK。使用 Android Studio 时可以按 IDE 提示同步工程。
-- `gradle :app:assembleRelease` 也存在，但 `app/build.gradle.kts` 中 release 构建类型复用本地 debug 签名，不是生产发布签名；仓库不含正式发布签名配置。
-- 构建脚本会在 `.local/debug.keystore` 自动生成本地调试密钥库（已加入 `.gitignore`），不要提交到仓库。
-- 首次启动需要按界面提示授予定位、蓝牙、通知等权限；未配置高德 Key 时会进入 Key 配置页。在高德开放平台创建 Android Key 时，使用 App 内显示的包名和签名 SHA1；保存后 App 会重启并注入 Key。
-
-### 圆屏固件
-
-在 ESP-IDF 5.5.5 的 PowerShell 环境中进入固件目录：
-
-```powershell
-cd MotoNav-Firmware-WS175-16MB
-$env:IDF_COMPONENT_MANAGER = '0'
-idf.py -D IDF_TARGET=esp32s3 build
-```
-
-工程已带目标芯片与配置，可直接使用仓库内的 `sdkconfig`。编译输出在 `build/`，应用镜像为 `build/motonav_map3.bin`（沿用工程原有的输出文件名）。
-
-#### 打包首刷镜像与 OTA 包
-
-构建完成后，在同一 ESP-IDF 环境中执行：
-
-```powershell
-python pack-firmware.py
-# 或指定构建目录
-python pack-firmware.py --build-dir .\build
-```
-
-`pack-firmware.py` 会读取 `build/flasher_args.json`，检查芯片为 ESP32-S3、Flash 布局恰为 `0x0 / 0x8000 / 0xE000 / 0x10000`、应用镜像位于 `0x10000`、含板型标记 `MNBOARD:WS175:OTA1` 且不超过 6 MB，然后调用 `python -m esptool` 合并整包（DIO、80 MHz、16 MB），并生成 OTA 包。输出位于 `dist/ws175-pro/`：
-
-- `MotoNav-WS175-16MB-<时间戳>-full-0x0.bin`：从地址 `0x0` 烧录的整包镜像；
-- `MotoNav-WS175-16MB-<时间戳>.mnav`：手机 OTA 用的应用包；
-- `SHA256SUMS.txt`：以上两个文件的 SHA-256。
-
-`build/` 与 `dist/` 已被 `.gitignore` 忽略。
-
-### 烧录与部署
-
-#### 开发/学习烧录（当前源码）
-
-用 USB 连接圆屏后，可在 ESP-IDF 环境中按常规流程烧录，例如：
-
-```powershell
-idf.py -p COMx flash
-```
-
-也可以把 `pack-firmware.py` 生成的 `<...>-full-0x0.bin` 从地址 `0x0` 烧录。仓库当前 `sdkconfig` **未启用** Flash Encryption 和 Secure Boot，按当前源码构建的是明文开发镜像；请只在备用板/学习用途下验证，不要按旧 `flashenc.1` 交付包的加密预期使用它。烧录前请确认串口号和板型，首次构建结果建议先在备用板上验证。
-
-> **关于旧 `部署说明.txt`：** 该文档描述的是另一份 `flashenc.1` 交付包，其中的首刷镜像、OTA 包和 bootloader 安全下载组件都不在本仓库中，**不要把它套用到当前源码快照**。当前源码的 `sdkconfig` 关闭了 Flash Encryption 与 Secure Boot，构建结果是明文开发镜像，无法复现该文档的加密首刷流程；如需加密部署，请使用与该文档配套的完整交付包并按其说明操作。
-
-## 首次连接
-
-1. 给圆屏烧录固件并开机，手机安装构建好的 APK。
-2. 打开 App，按提示授予定位、蓝牙、通知等权限；按界面进入高德 Key 配置页，填写已绑定包名与签名 SHA1 的高德 Key 并保存。
-3. App 会通过 BLE 扫描圆屏（设备名 `MotoNav` / `MotoNav-XXXX`）。首次配对时，圆屏会显示 6 位随机配对码，按手机系统提示输入该配对码完成绑定。
-4. 在 App 内搜索目的地、选择路线并开始导航；圆屏进入纯 HUD 导航画面，App 顶部的状态与 HUD 看板会同步更新。亮度、角度、夜间配色、预判提前量和语音播报可在 App 内调节。
+手机只做两件事：**调用高德 SDK 拿到导航数据** 和 **把数据翻译成简单文本指令经 BLE 发出**。圆屏固件不联网、不依赖高德，只解析指令并绘制——这正是"裁剪版"的精髓：两端解耦，协议只有几十条文本命令。
 
 ## 仓库结构
 
-```text
+```
 MotoNav-HUD/
-├── README.md                           # 本文件
-├── AGENTS.md                           # 版本号规则
-├── LICENSE.md                          # MotoNav 非商业使用条款（项目自有内容）
-├── .gitignore                          # 构建/旧交付产物、本机配置、密钥等忽略规则
-├── MotoNav-HUD-Android/
-│   ├── build.gradle.kts                # AGP 8.7.3 / Kotlin 2.0.21
-│   ├── settings.gradle.kts             # 仓库与模块配置
-│   ├── gradle.properties
-│   └── app/
-│       ├── build.gradle.kts            # SDK 版本、依赖、本地 debug 签名
-│       └── src/main/
-│           ├── AndroidManifest.xml
-│           ├── java/com/yuminaga/motonav/hud/   # BLE、导航、HUD 同步、Key 配置、前台服务
-│           └── res/values/             # 字符串与主题
-└── MotoNav-Firmware-WS175-16MB/
-    ├── CMakeLists.txt                  # ESP-IDF 工程定义（项目名 motonav_map3）
-    ├── sdkconfig                       # 当前构建配置（16 MB Flash；加密/Secure Boot 关闭）
-    ├── sdkconfig.defaults              # 默认配置（仍为 32 MB Flash）
-    ├── partitions.csv                  # NVS / OTA / app0 / app1 / FFat / coredump 分区
-    ├── pack-firmware.py                # 合并首刷镜像、生成 .mnav 与 SHA256SUMS
-    ├── README.md                       # 固件工程说明（部分内容早于当前源码）
-    ├── 部署说明.txt                     # 旧 flashenc.1 交付包的部署说明
-    ├── main/
-    │   ├── CMakeLists.txt
-    │   └── MotoNav/                    # MotoNav.ino、页面、地图、协议、资源与板级配置
-    ├── components/arduino/             # 随工程携带的 Arduino-ESP32 组件
-    └── libraries/                      # GFX_Library_for_Arduino、SensorLib、MotoNavIpcStackGuard
+├── README.md                      # 本文件
+├── LICENSE.md                     # MotoNav 非商业使用条款
+├── AGENTS.md                      # 版本号规则
+├── .gitignore                     # 构建产物与本机配置忽略规则
+├── MotoNav-Firmware-WS175-16MB/   # ESP32-S3 圆屏固件（ESP-IDF 工程）
+│   ├── main/MotoNav/              # 应用源码（含 src/connectivity、src/protocol 等）
+│   ├── components/ libraries/     # Arduino 兼容组件与依赖
+│   ├── sdkconfig                  # 已关闭 Flash 加密 / Secure Boot，便于学习烧录
+│   └── build/                     # 本地编译产物（motonav_map3.bin 等，不入库）
+├── MotoNav-HUD-Android/           # 安卓 App（Kotlin / Gradle）
+│   └── app/src/main/java/com/yuminaga/motonav/hud/
+│       ├── MainActivity.kt        # 主界面、POI 搜索、路线选择与导航按钮
+│       ├── HudNavEngine.kt        # 高德导航引擎、距离推算、指令生成
+│       ├── HudBleLink.kt          # BLE 扫描/连接/配对校验/写队列/断线重连
+│       ├── HudService.kt          # 前台保活服务
+│       ├── KeySetupActivity.kt    # 高德 Key 配置页（复制包名与 SHA1）
+│       ├── AmapKeys.kt            # Key 本地存储、隐私合规、SDK 注入
+│       └── TextImage.kt           # 路名/底部信息位图渲染与分包
+└── docs/images/                   # 本文档配图
 ```
 
-构建生成的 `build/`、`dist/`，Android 的 `.gradle/`、`build/`、`.local/` 等已在 `.gitignore` 中排除。
+---
 
-## 已知差异与说明
+## 一、编译固件并烧录
 
-- **固件子工程文档早于当前源码。** [`MotoNav-Firmware-WS175-16MB/README.md`](MotoNav-Firmware-WS175-16MB/README.md) 与 [`部署说明.txt`](MotoNav-Firmware-WS175-16MB/部署说明.txt) 保留自旧的 `flashenc.1` 交付包。它们引用的 `prebuilt/motonav-map6-delivery-app.bin`、`bootloader_components/motonav_secure_download/`、`dist/delivery-app/`、`dist/source-app/`，以及 `python pack-firmware.py --source-app` 选项，在本仓库当前快照中均不存在。当前 `pack-firmware.py` 只支持 `--build-dir`，输出目录为 `dist/ws175-pro/`。
-- **版本标识不同。** 当前源码的 `FW_VERSION` / `PROJECT_VER` 为 `...pro.1`（见上文）；旧文档写的 `7.12.10-ota.6-map.6-flashenc.1` 是另一份交付包。
-- **当前 `sdkconfig` 关闭了 Flash Encryption 与 Secure Boot。** 按当前源码构建不会在首次启动时写入加密 eFuse，也不会得到部署说明中 `Flash Encryption: Enabled` / `JTAG: Permanently Disabled` 的结果。需要这些安全属性时，请使用与之对应的完整 `flashenc.1` 交付包，而不是本源码快照。
-- **本 Android App 不是 OTA 客户端。** `部署说明.txt` 中“手机 App 的固件升级页面”不在本仓库；固件端实现 OTA 接收协议，但仓库没有提供对应的 OTA 手机端。本 App 只发送纯 HUD 导航指令。
-- **`sdkconfig.defaults` 与 `sdkconfig` 不一致。** 前者仍选 32 MB Flash，后者为 16 MB；请保留并使用仓库自带的 `sdkconfig`。
-- **没有预编译产物。** 仓库不含 APK、`.bin`、`.mnav` 或 `build/`/`dist/` 内容；相关生成物请按上述步骤自行构建，如需分发二进制建议使用 GitHub Releases。
+**环境**：ESP-IDF 5.5.x（Python 3.11）、目标芯片 ESP32-S3、16 MB Flash、8 MB PSRAM。工程面向微雪 1.75 英寸圆屏（WS175）。
+
+```powershell
+# 进入固件工程目录后
+$env:IDF_COMPONENT_MANAGER = '0'
+idf.py -D IDF_TARGET=esp32s3 set-target esp32s3
+idf.py build
+
+# 连接圆屏后烧录（COM4 换成实际串口）
+idf.py -p COM4 flash monitor
+```
+
+应用镜像输出在 `build/motonav_map3.bin`。
+
+> **加密说明**：仓库内的 `sdkconfig` 已关闭 Flash 加密与 Secure Boot，方便学习与反复烧录。工程原始部署版本使用 XTS-AES-256 Flash 加密，正式产品请自行开启并走首次启动验证流程。
+
+**首次上电**：圆屏会显示待机画面与蓝牙名 `MotoNav-XXXX`（`XXXX` = 蓝牙地址末两个字节，每台设备不同）。
+
+## 二、编译安装安卓 App
+
+**环境**：JDK 17、Android SDK 35、Gradle 8.10.2 或更高（仓库当前未带 Gradle Wrapper，需要本机安装 Gradle，或使用 Android Studio 打开工程）。
+
+```powershell
+cd MotoNav-HUD-Android
+gradle :app:assembleDebug       # 输出 app/build/outputs/apk/debug/app-debug.apk
+gradle :app:assembleRelease     # 输出 app/build/outputs/apk/release/app-release.apk
+```
+
+安装：
+
+```powershell
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+> 若手机上装过老版本 MotoNav 且包名不同，先 `adb uninstall <旧包名>` 再安装，避免冲突。本 App 包名为 `com.yuminaga.motonav.hud`。
+>
+> 签名使用工程内 `.local/debug.keystore`（首次构建自动创建）。**换机器/换签名后 SHA1 会变，高德 Key 需要重新绑定**，详见下一节。
+
+## 三、申请并配置高德 Key
+
+App 首次启动会自动打开 Key 配置页；之后也可从主界面右上角 **高德 Key** 进入。App **不内置任何 Key**，必须自己申请。
+
+![高德 Key 配置页](docs/images/02-amap-key.png)
+
+配置页会直接显示本机的**包名**和**签名 SHA1**，旁边有"复制"按钮——申请 Key 时把它们粘到高德控制台即可。
+
+### 申请步骤
+
+```mermaid
+flowchart TD
+    A[打开高德开放平台<br/>console.amap.com] --> B[注册/登录开发者账号]
+    B --> C[创建应用<br/>填写应用名称]
+    C --> D[添加 Key<br/>选择「Android 平台」]
+    D --> E[填写包名<br/>com.yuminaga.motonav.hud]
+    E --> F[填写发布/调试签名 SHA1<br/>从 App 配置页复制]
+    F --> G[勾选所需服务<br/>搜索 / 导航 / 定位]
+    G --> H[生成 32 位 Key]
+    H --> I[粘贴回 App 配置页<br/>点「保存并生效」]
+    I --> J[App 自动重启<br/>注入地图/定位/搜索/导航 SDK]
+```
+
+需要开通的服务：**高德地图 SDK、定位 SDK、搜索 SDK、导航 SDK**（本项目用的是 `navi-3dmap-location-search` 聚合包）。
+
+**常见问题**：
+
+- 搜索报"错误码 1001/1002"，或定位一直转圈 → 多半是 **SHA1 与签名不一致**，或 Key 未勾选对应服务。
+- 用 `assembleRelease` 出的包 SHA1 与 debug 包不同 —— 配置页显示的就是当前安装包的真实 SHA1，以它为准。
+- Key 保存在本机 `SharedPreferences`，清除 App 数据后需重新填写。
+
+## 四、蓝牙配对与连接
+
+App 启动后自动扫描并连接圆屏：按服务 UUID `6e400001-b5a3-f393-e0a9-e50e24dcca9e` 过滤，**优先重连上次成功连接的设备**，否则选信号最强的 `MotoNav-*`。
+
+### 配对流程
+
+```mermaid
+sequenceDiagram
+    participant App as 手机 App
+    participant OS as 安卓蓝牙
+    participant Dev as MotoNav 圆屏
+
+    App->>Dev: 扫描并发现 GATT 服务
+    App->>Dev: 建立 LE 连接
+    Dev->>App: 发起配对请求（屏幕显示 6 位配对码）
+    App->>OS: 弹出「蓝牙配对请求」对话框
+    Note over App,Dev: 在手机弹窗输入圆屏上显示的配对码
+    OS->>Dev: 完成 LE Secure Connections 配对
+    Dev->>App: 通知 U,1 / CAP,BLD,1（加密通道就绪）
+    App->>App: verified = true
+    App->>Dev: 协商 MTU 517 + 2M PHY
+    App->>Dev: 下发 #m,0 锁定纯 HUD 模式
+    Dev->>App: V,<电量> 状态回报
+    App->>App: 状态灯变绿，显示「已连接（纯 HUD 模式）」
+```
+
+![系统蓝牙配对请求弹窗](docs/images/04-bt-pair-request.png)
+
+配对成功后，App 顶部状态条变绿并显示 `已连接 MotoNav-XXXX（纯 HUD 模式）` 与圆屏电量。
+
+### ⚠️ 连不上？先查旧配对记录
+
+这是最常见的坑：手机系统蓝牙里残留了**多个同名旧设备**，App 优先重连了已经不存在的旧记录，导致一直卡在"正在连接"。
+
+![系统蓝牙设置里残留的多条 MotoNav 旧配对](docs/images/03-bt-old-pairs.png)
+
+处理方法：
+
+1. 打开手机 **设置 → 蓝牙**，在"已配对的设备"里找到所有 `MotoNav-*` 条目。
+2. 逐条点齿轮图标 → **取消配对 / 忽略此设备**。
+3. 重启手机蓝牙（或强制停止蓝牙后重新打开），清除僵死连接。
+4. 重新打开 App，让它扫描当前真实设备；按圆屏上显示的配对码完成配对。
+
+> 圆屏固件仅在**开机配对窗口内**或**尚无任何配对记录**时允许新配对。若圆屏已被其他手机绑定，需先在该手机上取消配对，或按圆屏说明清除绑定记录后重启。
+
+## 五、导航操作
+
+![App 待机界面](docs/images/05-app-standby.png)
+
+### 操作步骤
+
+```mermaid
+flowchart TD
+    A[选 摩托车 / 汽车 模式] --> B[在输入框输入目的地<br/>如 coffee]
+    B --> C[点「搜索」]
+    C --> D[点选一个 POI 结果]
+    D --> E[高德算路<br/>列出多条路线]
+    E --> F[点选路线卡片]
+    F --> G{怎么导航?}
+    G -->|真实导航| H["点「开始导航」<br/>NaviType.GPS"]
+    G -->|模拟导航| I["点「模拟导航」<br/>NaviType.EMULATOR"]
+    H --> J[圆屏自动切到 HUD 画面<br/>实时同步转向/距离/车速]
+    I --> J
+    I --> K[可调模拟速度 60/100/120 km/h]
+    J --> L[点「结束 HUD 导航」退出]
+```
+
+![算路完成，出现开始导航与模拟导航按钮](docs/images/06-route-ready.png)
+
+算路成功后，路线卡片会显示 **方案名 / 用时 / 里程 / 红绿灯数**，点卡片选中路线后再点导航按钮。
+
+**模拟导航**非常适合没有 GPS 的室内演示：不用真的骑车，高德会沿规划路线虚拟行进，圆屏上的箭头、距离和车速会同步变化（本 README 顶部实拍图即模拟导航中拍摄）。
+
+**真实导航**需要定位权限与网络；App 用前台服务保活并持有 WakeLock，锁屏后仍持续推送。
+
+### 圆屏 HUD 快捷调节
+
+主界面底部"圆屏 HUD 调节"卡片：
+
+| 项目 | 说明 |
+| --- | --- |
+| 亮度 | 滑块实时下发 `#b,<值>`，自动保存到本机 |
+| 角度 | `-1° / +1° / +90° / 归零`，用于物理安装角度微调 |
+| 路口预判 | `关 / 0.3s / 0.6s`，提前量越大，转向提示越早 |
+| 配色 | 日间 / 夜间 HUD 配色切换 |
+| 语音播报 | 系统 TTS 不可用时自动回退到高德内置语音 |
+
+## 六、BLE 指令协议速查
+
+链路为 Nordic UART 风格 GATT：Service `6e400001-...`，写入特征 `6e400002-...`，通知特征 `6e400003-...`。所有指令为 **UTF-8 文本**，单次写入不超过 MTU-3 字节，图片按 10 字节头分包。
+
+| 指令 | 含义 |
+| --- | --- |
+| `#m,0` | 锁定圆屏为纯 HUD 视图（无底图） |
+| `#NW,1` | 进入导航态 |
+| `#v,<km/h>` | 当前车速 |
+| `L,<米>[,<角度>]` / `R,...` | 左/右转及距离（角度为路口真实转角） |
+| `SL,<米>` / `SR,<米>` | 左/右斜转 |
+| `S,<米>` / `A,<米>` | 直行 / 到达终点 |
+| `#g,<米>` | 前方红绿灯距离 |
+| `#k,<限速>,<米>` | 电子眼测速点 |
+| `#j,<车道数据>` | 车道线（十六进制编码） |
+| `#e,<剩余米>,<ETA>,<红绿灯数>` | 行程信息 |
+| `#b,<10-255>` / `#D<角度>` / `#n,0` 或 `#n,1` | 亮度 / 旋转 / 日夜 |
+| `#L<毫秒>` | 路口预判提前量 |
+| `#y,0` 或 `#y,1` / `#x,0` 或 `#x,1` | 偏航重算 / GPS 弱信号 |
+| `#O<里程>/<分钟>/<最高速>` / `#NA,1` | 到达后的行程统计 / 到达触发 |
+| `C` / `P` | 清除导航 / 2 秒心跳 |
+| `B<槽位>...` | 路名与底部信息灰度图分包 |
+
+圆屏回给手机的握手/状态通知：`U,1`、`CAP,*`、`V,<电量>,<充电>,...`、`BAT,*`。手机只有收到这些才认为链路 `verified`，之后才允许写入——这也是防止"连上但不显示"的关键门控（`HudBleLink.send()` 中的 `if (!ready || !verified) return`）。
+
+## 常见问题
+
+| 现象 | 排查 |
+| --- | --- |
+| 蓝牙一直"正在连接" | 系统蓝牙里残留多条 `MotoNav-*` 旧配对，见[第四节](#四蓝牙配对与连接) |
+| 配对弹窗输入码后仍断开 | 圆屏可能已绑定其他手机；清旧绑定后再配 |
+| 搜索失败、定位转圈 | 高德 Key 的 SHA1/包名不匹配，或服务未勾选 |
+| 连上了但圆屏不切导航 | 等状态灯变绿（`verified`），再启动导航；先看 App 同步看板是否跳动 |
+| 模拟导航距离不动 | 确认点中的是"模拟导航"按钮（`NaviType.EMULATOR`），并检查模拟速度设置 |
+| 锁屏后断连 | 允许电池优化白名单与通知权限，保持前台服务运行 |
+
+## 学习要点
+
+1. **协议解耦**：两端只靠文本指令通信，改手机端 UI 不影响固件，反之亦然。
+2. **BLE 工程化**：服务 UUID 扫描、优先重连、配对校验、MTU/2M PHY 协商、写队列去重与超时保护、心跳与自动重连——`HudBleLink.kt` 是一个完整的实战样例。
+3. **导航数据降噪**：高德回调 1~2 Hz，HUD 要 10 Hz 平滑；`HudNavEngine.kt` 用线性外推 + 状态去重实现"丝滑"显示。
+4. **合规注入**：高德 SDK 要求先声明隐私合规再注入 Key，`AmapKeys.apply()` 统一处理，且不把密钥编进 APK。
+5. **裁剪思路**：从完整项目里只保留"显示"这一条主线，删除底图/歌词/来电/OTA 等分支，代码量与流量都大幅下降。
+
+## 版本号
+
+Android/手机端当前版本：`alpha.1.02.202612171554`（构建/发布时间：2026-12-17 15:54，Asia/Shanghai）。版本字符串格式为 `<channel>.<major>.<minor>.<YYYYMMDDHHMM>`（字段间使用单个英文句点）；`release`、`alpha`、`beta` 为相互独立的版本线。后续 Android/手机端 alpha 版本使用 `alpha.1.02.<发布时间>`；完整规则与参考版本行见 [AGENTS.md](AGENTS.md)。
+
+固件端的 `FW_VERSION` 与 `PROJECT_VER` 是独立的固件版本标识，本次未随 Android/手机端版本调整而修改。
 
 ## 许可与版权
 
@@ -195,6 +308,4 @@ MotoNav-HUD/
 
 **素材与第三方权利：** 固件中包含部分品牌标识/商标、字体字形数据、动画与图标等素材，其中一些来自第三方或没有可追溯的来源/授权记录；相关商标、字体和素材的权利仍归各自权利人所有，不属于本条款的授权范围。公开再分发或商业使用前，请自行确认并取得这些素材所需的授权。
 
-## 安全提示
-
-本项目涉及骑行中的导航显示。刷机、调试、首次启用加密和更换固件请在停车状态下进行；实际骑行请遵守当地道路交通法规，不要在骑行中操作手机或圆屏。
+本项目仅供个人非商业学习与交流。高德地图 SDK 与相关商标归高德软件有限公司所有；使用时请遵守各平台的服务条款与密钥管理规范。
