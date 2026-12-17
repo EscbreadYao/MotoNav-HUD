@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+set(COMPONENTS main)
+set(PROJECT_VER "7.12.10-ota.6-map.6-pro.1")
+add_compile_definitions(ARDUINO_USB_MODE=1 ARDUINO_USB_CDC_ON_BOOT=1)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(motonav_map3)

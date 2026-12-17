@@ -1,0 +1,96 @@
+# ============================================================
+# MotoNav-HUD
+# 忽略：构建产物、旧交付包/预编译镜像、本机配置、签名密钥、IDE/OS 文件、日志。
+# 保留：源码、README/文档、sdkconfig、sdkconfig.defaults、
+#       partitions.csv、components/、libraries/ 等构建所需文件。
+# ============================================================
+
+# ---- Android / Gradle ----
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+lint-results*
+
+# ---- ESP-IDF / Arduino 构建与打包 ----
+build/
+dist/
+managed_components/
+dependencies.lock
+sdkconfig.old
+.espressif/
+.arduino15/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+*.elf
+*.map
+*.uf2
+*.hex
+*.mnav
+*.bin
+prebuilt/
+FIRST-INSTALL-*
+AFTER-FIRST-INSTALL*
+# 以上覆盖旧 flashenc 交付包/打包产物；当前源码快照不含任何预编译镜像或 .bin 交付文件。
+
+# ---- Python（pack-firmware.py） ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---- 本机配置与签名密钥 ----
+.local/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+key.properties
+keystore.properties
+signing.properties
+.env
+.env.*
+google-services.json
+
+# ---- IDE / 编辑器 ----
+.idea/
+*.iml
+.vscode/
+.vs/
+*.code-workspace
+*.suo
+*.user
+
+# ---- 操作系统杂项 ----
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+__MACOSX/
+*.swp
+*.swo
+*~
+*.orig
+*.rej
+*.bak
+*.tmp
+
+# ---- 日志 / 崩溃转储 ----
+*.log
+logs/
+*.dmp
+*.core
+coredump/

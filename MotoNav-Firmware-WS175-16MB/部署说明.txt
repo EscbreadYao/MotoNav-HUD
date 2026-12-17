@@ -1,0 +1,34 @@
+【重要提示】本文件描述的是旧的 flashenc.1 交付包，不是当前源码快照的部署指南。
+文中引用的 FIRST-INSTALL-full-0x0.bin、AFTER-FIRST-INSTALL.mnav、prebuilt/、bootloader_components/motonav_secure_download/ 等均不在本仓库；当前 sdkconfig 未启用 Flash Encryption / Secure Boot，按当前源码构建的是明文开发镜像，不会在首次启动时写入加密 eFuse。
+请勿按本说明对当前源码构建的镜像进行首次加密部署或其他不可逆 eFuse 操作；构建与烧录请以仓库根目录 README.md 为准。
+
+MotoNav 1.75 圆屏固件 7.12.10-ota.6-map.6-flashenc.1
+
+适用板型：标准微雪 1.75 英寸，ESP32-S3，16 MB Flash，8 MB 八线 PSRAM。
+基础版本：付款包使用的 map.6，应用区与 2026-11-18 提供的 motonav.bin 逐字节一致。部署包版本为 flashenc.1，圆屏应用版本仍显示 map.6。沿用付款包的 16 MB 启动参数和 0x0 烧录布局。应用镜像头仍保留原文件的 32 MB 标记，先用同款备用板完成实测。
+保护项：Flash Encryption 为 Release 模式，使用 XTS-AES-256。首次启动会在芯片内生成每台板的密钥，加密启动程序、分区表、OTA 状态和应用，并永久关闭引脚 JTAG、USB JTAG 调试。ROM 下载会切到安全模式。
+
+首次部署
+
+1. 先选一块同型号备用板，确认已有固件和设置已备份。进入 ROM 下载模式，用 ESP-IDF 5.5 的 esptool 4.13 查询板子的状态。把 COM3 换成你的端口。
+
+   python -m esptool --chip esp32s3 --port COM3 --no-stub --after no_reset get_security_info
+
+   首刷要求 Flash Encryption: Disabled 和 Secure Boot: Disabled，并确认两块可用密钥槽。已启用 Flash 加密或 Secure Boot 的板需要该板原有的部署方案。
+
+2. 在乐鑫网页 ESP Tool 连接设备，选择包里的 FIRST-INSTALL-full-0x0.bin，Flash Address 填 0x0。Flash Mode、Frequency、Size 都用 keep。确认仅选中这一份固件，且 Erase all 保持不勾选，再点 Program。完整镜像覆盖原有 NVS 区，已有设置及配对需要重新配置。
+
+3. 写入校验成功后让圆屏正常启动。保持稳定供电，等画面出来后再操作。首次启动会修改不可逆的 eFuse；此时勿断电、复位或重刷。
+
+4. 确认圆屏正常开机、手机可以重新配对、地图可显示。再次进入下载模式执行步骤 1 的只读命令，预期显示 Flash Encryption: Enabled、JTAG: Permanently Disabled，且 Key Purposes 包含两块 XTS_AES_256 密钥槽。查询结束后手动复位回正常启动。正式部署前在备用板用下方方式试一次手机 OTA。
+
+后续更新
+
+包里的 AFTER-FIRST-INSTALL.mnav 用于已成功启用本版加密的同款圆屏，通过手机 App 的固件升级页面安装。手机 OTA 只能写应用分区。首次启用加密必须通过上面的有线首刷步骤更新 bootloader。
+
+启用后，原有的明文 0x0 镜像不能再用于覆盖刷机。此包采用芯片自行生成密钥的方式，常规更新走手机 OTA。需要可有线恢复的量产方案时，应在首次部署前规划逐板保管 Flash 密钥。
+
+初装与手机 OTA 文件本身含可读取的固件内容，供部署人员保管。圆屏上的 Flash Encryption 与 COS 文件分发是独立的。
+
+乐鑫 Flash Encryption 文档
+https://docs.espressif.com/projects/esp-idf/en/release-v5.5/esp32s3/security/flash-encryption.html
